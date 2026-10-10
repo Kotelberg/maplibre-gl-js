@@ -4,7 +4,7 @@
     <title>MapLibre GL JS shadow oscillation harness</title>
     <meta charset='utf-8'>
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="icon" href="about:blank">
+    <link rel="icon" href="data:,">
     <link rel='stylesheet' href='../../../../dist/maplibre-gl.css' />
     <style>
         body { margin: 0; padding: 0; }
@@ -54,9 +54,13 @@ for (let r = 0; r < 4; r++) {
 }
 const buildings = {type: 'FeatureCollection', features};
 
+// `?context=webgl` forces the WebGL1 fallback, where shadows must switch off instead of throwing.
+const contextType = new URLSearchParams(location.search).get('context') || undefined;
+
 // the following variable is important for the browser test to run properly
 const map = window.map = new maplibregl.Map({
     container: 'map',
+    canvasContextAttributes: {contextType},
     preserveDrawingBuffer: true,
     fadeDuration: 0,
     center: CENTER,

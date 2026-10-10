@@ -27,6 +27,9 @@ vi.mock('./draw_shadow_casters', () => ({
 vi.mock('./draw_ground_shadow', () => ({
     drawGroundShadow: (_p: unknown, coords: Array<unknown>) => { groundCalls.push({count: coords.length}); }
 }));
+// The fixtures pass a fake `{}` context, so the WebGL version probe is stubbed per test.
+let webgl2 = true;
+vi.mock('../../gl/webgl2', () => ({isWebGL2: () => webgl2}));
 
 import {ShadowRenderer, shadowHeightFade} from './shadow_renderer';
 
@@ -102,6 +105,7 @@ afterEach(() => {
     groundCalls.length = 0;
     allocatedMaps = 0;
     destroyedMaps = 0;
+    webgl2 = true;
 });
 
 describe('shadowHeightFade (spec §3.11, [14,15] ramp)', () => {
@@ -129,6 +133,18 @@ describe('ShadowRenderer active gate (site 1) — default-off invariant', () => 
         const {painter, tileManagers, coords, layerIds} = makePainter(16, [feLayer('a')], {anchor: 'viewport'});
         expect(r.beginFrame(painter, layerIds, tileManagers, coords)).toBe(false);
         expect(allocatedMaps).toBe(0);
+    });
+
+    test('inactive on a WebGL1 context, whose GLSL ES 1.00 cannot compile the shadow programs', () => {
+        webgl2 = false;
+        const r = new ShadowRenderer({} as any);
+        const {painter, tileManagers, coords, layerIds} = makePainter(16, [feLayer('a')]);
+        expect(r.beginFrame(painter, layerIds, tileManagers, coords)).toBe(false);
+        expect(r.active).toBe(false);
+        expect(r.getBuildingShadowFrame()).toBeNull();
+        expect(r.isGroundOwner('a')).toBe(false);
+        expect(allocatedMaps).toBe(0);
+        expect(casterCalls.length).toBe(0);
     });
 
     test('inactive when no fill-extrusion layer has render tiles', () => {

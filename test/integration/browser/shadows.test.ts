@@ -78,6 +78,16 @@ function darkPixelFraction(png: PNG): number {
     return dark / (width * height);
 }
 
+/** Fraction of pixels visibly off the #d7d2c8 basemap — proof the buildings drew, shadows or not. */
+function nonBackgroundFraction(png: PNG): number {
+    const {width, height, data} = png;
+    let off = 0;
+    for (let i = 0; i < data.length; i += 4) {
+        if (Math.abs(data[i] - 0xd7) + Math.abs(data[i + 1] - 0xd2) + Math.abs(data[i + 2] - 0xc8) > 24) off++;
+    }
+    return off / (width * height);
+}
+
 describe('fill-extrusion cast-shadows — zoom-oscillation regression (spec §3.12.2, the D3 gate)', () => {
 
     beforeAll(async () => {
@@ -227,5 +237,30 @@ describe('fill-extrusion cast-shadows — zoom-oscillation regression (spec §3.
         expect(rampLag, 'zoom-interpolated height must refit every frame (caster tracks live height, zero lag)').toBe(0);
 
         expect(pageErrors, `no page/console errors during the ramp sweep:\n${pageErrors.join('\n')}`).toEqual([]);
+    });
+
+    // The shadow programs are GLSL ES 3.00 only. On the WebGL1 fallback (old GPUs, blocklisted
+    // drivers) compiling them threw "'flat' : Illegal use of reserved word" from the render loop on
+    // every frame, so the map never drew. Shadows must switch off there and the buildings still draw.
+    test('WebGL1 context renders buildings without shadows and without shader errors', {timeout: 60000}, async () => {
+        const port = (server.address() as AddressInfo).port;
+        pageErrors = [];
+        await page.goto(`http://localhost:${port}/test/integration/browser/fixtures/shadows.html?context=webgl`, {waitUntil: 'domcontentloaded'});
+        await page.evaluate(() => {
+            return new Promise<void>((resolve) => {
+                if (map.loaded()) { resolve(); } else { map.once('idle', () => resolve()); }
+            });
+        });
+        const state = await page.evaluate(() => {
+            const painter = (map as any).painter;
+            return {
+                version: String(painter.context.gl.getParameter(painter.context.gl.VERSION)),
+                shadowsActive: Boolean(painter.shadowRenderer?.active)
+            };
+        });
+        expect(state.version.startsWith('WebGL 1.0'), `forced context is WebGL1 (got ${state.version})`).toBe(true);
+        expect(state.shadowsActive).toBe(false);
+        expect(pageErrors).toEqual([]);
+        expect(nonBackgroundFraction(await grab()), 'the buildings must still draw').toBeGreaterThan(0.05);
     });
 });
