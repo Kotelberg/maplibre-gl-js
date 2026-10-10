@@ -9,6 +9,7 @@ import {ShadowMap} from './shadow_map';
 import {drawShadowCasters} from './draw_shadow_casters';
 import {drawGroundShadow} from './draw_ground_shadow';
 import {isFillExtrusionStyleLayer} from '../../style/style_layer/fill_extrusion_style_layer';
+import {isWebGL2} from '../../gl/webgl2';
 
 import type {mat4} from 'gl-matrix';
 import type {Painter} from '../painter';
@@ -146,8 +147,11 @@ export class ShadowRenderer {
             }
         }
 
-        // Active gate (site 1): declaratively enabled, world-anchored, and something to cast.
-        if (!castShadows || anchor !== 'map' || feLayers.length === 0) {
+        // Active gate (site 1): declaratively enabled, world-anchored, something to cast, and a WebGL2
+        // context. The caster and receiver programs are GLSL ES 3.00 only (`flat` int varyings, int
+        // uniforms, four cascade samplers), so on the WebGL1 fallback compiling them throws inside
+        // the render loop on every frame. Those maps render without shadows instead.
+        if (!castShadows || anchor !== 'map' || feLayers.length === 0 || !isWebGL2(this.context.gl)) {
             // Site 2: teardown if shadows were previously on (frees maps so nothing renders stale casters).
             this.teardown();
             return false;
