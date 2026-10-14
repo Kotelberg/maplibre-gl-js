@@ -423,7 +423,7 @@ type DelegatedListener = {
 type Delegate<E extends Event = Event> = (e: E) => void;
 
 type LostContextStyle = {
-    style: StyleSpecification | null;
+    style: StyleSpecification | string | null;
     images: {[_: string]: StyleImage} | null;
 };
 
@@ -607,6 +607,12 @@ export class Map extends Camera {
         style: null,
         images: null
     };
+
+    /**
+     * @internal
+     * The style last passed to `_updateStyle`, so a context lost before that style finished loading can still restore it.
+     */
+    _requestedStyle: StyleSpecification | string | null = null;
 
     /**
      * The map's {@link ScrollZoomHandler}, which implements zooming in and out with a scroll wheel or trackpad.
@@ -2064,6 +2070,7 @@ export class Map extends Camera {
             return;
         }
 
+        this._requestedStyle = style;
         const previousStyle = this.style && options.transformStyle ? this.style.serialize() : undefined;
         if (this.style) {
             this.style.setEventedParent(null);
@@ -2153,7 +2160,8 @@ export class Map extends Camera {
     _getStyleAndImages(): LostContextStyle {
         if (this.style) {
             return {
-                style: this.style.serialize(),
+                // A style that has not finished loading serializes to nothing, so restore what it was loading.
+                style: this.style.serialize() ?? this._requestedStyle ?? null,
                 images: this.style.imageManager.cloneImages()
             };
         }
@@ -3546,7 +3554,8 @@ export class Map extends Camera {
             this.setStyle(this._lostContextStyle.style, {diff: false});
         }
 
-        if (this._lostContextStyle.images) {
+        // A map that had no style when its context was lost has nowhere to put the images.
+        if (this._lostContextStyle.images && this.style) {
             this.style.imageManager.images = this._lostContextStyle.images;
         }
 
