@@ -135,3 +135,23 @@ test('Hit WebGL max drawing buffer limit', () => {
     // Check if maxCanvasSize is updated
     expect(map._maxCanvasSize).toEqual([7536, 4239]);
 });
+
+// jsdom reports a listener's exception instead of throwing it from
+// dispatchEvent, so these call the handlers directly.
+test('restores a map that lost its context with no style', () => {
+    const map = createMap({deleteStyle: true});
+    map._contextLost(new window.Event('webglcontextlost'));
+    expect(() => map._contextRestored(new window.Event('webglcontextrestored'))).not.toThrow();
+    map.remove();
+});
+
+test('restores the style that was still loading when the context was lost', async () => {
+    const style = {version: 8 as const, sources: {}, layers: [{id: 'background', type: 'background' as const}]};
+    const map = createMap({style});
+    expect(map.style._loaded).toBe(false);
+    map._contextLost(new window.Event('webglcontextlost'));
+    expect(() => map._contextRestored(new window.Event('webglcontextrestored'))).not.toThrow();
+    await map.once('style.load');
+    expect(map.getStyle().layers.map((layer) => layer.id)).toEqual(['background']);
+    map.remove();
+});
