@@ -25,11 +25,11 @@ vi.mock('./draw_shadow_casters', () => ({
     }
 }));
 vi.mock('./draw_ground_shadow', () => ({
-    drawGroundShadow: (_p: unknown, coords: Array<unknown>) => { groundCalls.push({count: coords.length}); }
+    drawGroundShadow: (_p: unknown, coords: unknown[]) => { groundCalls.push({count: coords.length}); }
 }));
 // The fixtures pass a fake `{}` context, so the WebGL version probe is stubbed per test.
 let webgl2 = true;
-vi.mock('../../gl/webgl2', () => ({isWebGL2: () => webgl2}));
+vi.mock('../../webgl/webgl2', () => ({isWebGL2: () => webgl2}));
 
 import {ShadowRenderer, shadowHeightFade} from './shadow_renderer';
 
@@ -167,8 +167,8 @@ describe('ShadowRenderer caster pass + usable latch (sites 1/4) & ground ownersh
         const frame = r.getBuildingShadowFrame();
         expect(frame).not.toBeNull();
         // intensity = 0.32 * heightFade(16=1) * usable(1)
-        expect(frame!.intensity).toBeCloseTo(0.32, 6);
-        expect(frame!.cascadeCount).toBe(1);
+        expect(frame.intensity).toBeCloseTo(0.32, 6);
+        expect(frame.cascadeCount).toBe(1);
     });
 
     test('first (lowest-index) FE layer owns the single ground draw; casters accumulate (clearFirst false)', () => {
@@ -189,7 +189,7 @@ describe('ShadowRenderer caster pass + usable latch (sites 1/4) & ground ownersh
         const r = new ShadowRenderer({} as any);
         const {painter, tileManagers, coords, layerIds} = makePainter(13, [feLayer('a')]);
         r.beginFrame(painter, layerIds, tileManagers, coords);
-        expect(r.getBuildingShadowFrame()!.intensity).toBe(0);
+        expect(r.getBuildingShadowFrame().intensity).toBe(0);
     });
 });
 
@@ -205,7 +205,7 @@ describe('ShadowRenderer sticky cache (site 1) — no re-render on a settled fra
         expect(casterCalls.length).toBe(firstCasterCount);
         expect(r.active).toBe(true);
         // usable stays latched.
-        expect(r.getBuildingShadowFrame()!.intensity).toBeCloseTo(0.32, 6);
+        expect(r.getBuildingShadowFrame().intensity).toBeCloseTo(0.32, 6);
     });
 
     test('a changed caster tile-set forces a refit + re-render', () => {
@@ -279,7 +279,7 @@ describe('ShadowRenderer pitch-gated near cascade (native Metal 2-cascade defaul
         expect(r.beginFrame(painter, layerIds, tileManagers, coords)).toBe(true);
         expect(allocatedMaps).toBe(1);
         expect(casterCalls.length).toBe(1);
-        expect(r.getBuildingShadowFrame()!.cascadeCount).toBe(1);
+        expect(r.getBuildingShadowFrame().cascadeCount).toBe(1);
     });
 
     test('a pitched view engages the near cascade (2 active cascades, casters per cascade)', () => {
@@ -288,7 +288,7 @@ describe('ShadowRenderer pitch-gated near cascade (native Metal 2-cascade defaul
         expect(r.beginFrame(painter, layerIds, tileManagers, coords)).toBe(true);
         expect(allocatedMaps).toBe(2);           // near + far cascade maps
         expect(casterCalls.length).toBe(2);       // the caster pass renders into each cascade
-        expect(r.getBuildingShadowFrame()!.cascadeCount).toBe(2);
+        expect(r.getBuildingShadowFrame().cascadeCount).toBe(2);
     });
 
     test('REGRESSION: pitched mid-ramp — building receiver AND ground receiver are both live together', () => {
@@ -302,10 +302,10 @@ describe('ShadowRenderer pitch-gated near cascade (native Metal 2-cascade defaul
         // Building-roof receiver: a real per-frame receiver frame with the pitch-gated near cascade.
         const frame = r.getBuildingShadowFrame();
         expect(frame).not.toBeNull();
-        expect(frame!.cascadeCount).toBe(2);
+        expect(frame.cascadeCount).toBe(2);
         // Shared height-ramp fade is non-zero mid-ramp (z14.6): intensity = 0.32 * fade(14.6)=0.6 * 1.
-        expect(frame!.intensity).toBeGreaterThan(0);
-        expect(frame!.intensity).toBeCloseTo(0.32 * 0.6, 6);
+        expect(frame.intensity).toBeGreaterThan(0);
+        expect(frame.intensity).toBeCloseTo(0.32 * 0.6, 6);
 
         // Ground receiver: the same layer owns the single ground draw and it emits an overlay (the
         // ground draw early-outs when intensity <= 0, so a non-empty draw proves the shared fade > 0).

@@ -215,7 +215,7 @@ describe('cascade if-chain fallthrough (spec §3.9)', () => {
     function cascadeContains(uv: [number, number], ndcZ: number): boolean {
         return !(uv[0] < 0.0 || uv[0] > 1.0 || uv[1] < 0.0 || uv[1] > 1.0 || ndcZ < 0.0 || ndcZ > 1.0);
     }
-    function walk(litPerCascade: (number | null)[]): number {
+    function walk(litPerCascade: Array<number | null>): number {
         // null = outside this cascade (fe_cascade returned -1.0); walk near->far, tightest wins.
         let lit = 1.0;
         for (const r of litPerCascade) {

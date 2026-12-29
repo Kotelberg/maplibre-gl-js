@@ -17,8 +17,8 @@ describe('buildPlaceholderCube (native GlbMeshLoader.PlaceholderCubeShape parity
     test('every index references a vertex that exists in this mesh', () => {
         const {vertices, indices} = buildPlaceholderCube();
         const vertexCount = vertices.length / MODEL_VERTEX_FLOATS;
-        for (let i = 0; i < indices.length; i++) {
-            expect(indices[i]).toBeLessThan(vertexCount);
+        for (const index of indices) {
+            expect(index).toBeLessThan(vertexCount);
         }
     });
 

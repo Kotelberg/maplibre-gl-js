@@ -51,7 +51,7 @@ const SHIFT_29 = BigInt(29);
  * source cannot change the placements, so the whole synchronous feature walk is
  * skipped. Returned as a decimal string of a uint64.
  */
-export function coverSignature(coords: Array<OverscaledTileID>): string {
+export function coverSignature(coords: OverscaledTileID[]): string {
     let coverSig = FNV_OFFSET;
     for (const coord of coords) {
         const {z, x, y} = coord.canonical;
@@ -88,10 +88,10 @@ export function coverSignature(coords: Array<OverscaledTileID>): string {
  *     rather than rendered partially. Native has the same cover-membership cutoff.
  */
 export function readModelPlacements(
-    coords: Array<OverscaledTileID>,
+    coords: OverscaledTileID[],
     tileManager: TileManager,
     layer: ModelStyleLayer,
-    availableImages: Array<string>
+    availableImages: string[]
 ): ModelPlacements {
     const coverSig = coverSignature(coords);
 
@@ -106,8 +106,8 @@ export function readModelPlacements(
 
     for (const coord of coords) {
         const tile = tileManager.getTile(coord);
-        const featureIndex = tile && tile.latestFeatureIndex;
-        if (!featureIndex || !featureIndex.rawTileData) continue;
+        const featureIndex = tile?.latestFeatureIndex;
+        if (!featureIndex?.rawTileData) continue;
 
         const vtLayers = featureIndex.loadVTLayers();
         const sourceLayer = vtLayers[GEOJSON_TILE_LAYER_NAME];

@@ -4,7 +4,7 @@ import type {
     PopulateParameters
 } from '../bucket';
 import type {ModelStyleLayer} from '../../style/style_layer/model_style_layer';
-import type {Context} from '../../gl/context';
+import type {Context} from '../../webgl/context';
 import type {CanonicalTileID} from '../../tile/tile_id';
 
 /**
@@ -22,13 +22,13 @@ import type {CanonicalTileID} from '../../tile/tile_id';
  * crosses the worker boundary and produces no draw geometry.
  */
 export class NoopModelBucket implements Bucket {
-    layerIds: Array<string>;
-    layers: Array<ModelStyleLayer>;
-    stateDependentLayers: Array<ModelStyleLayer>;
-    stateDependentLayerIds: Array<string>;
+    layerIds: string[];
+    layers: ModelStyleLayer[];
+    stateDependentLayers: ModelStyleLayer[];
+    stateDependentLayerIds: string[];
     hasDependencies: boolean;
 
-    constructor(layers: Array<ModelStyleLayer>) {
+    constructor(layers: ModelStyleLayer[]) {
         this.layers = layers;
         this.layerIds = layers.map((layer) => layer.id);
         this.stateDependentLayers = [];
@@ -36,7 +36,7 @@ export class NoopModelBucket implements Bucket {
         this.hasDependencies = false;
     }
 
-    populate(_features: Array<IndexedFeature>, _options: PopulateParameters, _canonical: CanonicalTileID) {}
+    populate(_features: IndexedFeature[], _options: PopulateParameters, _canonical: CanonicalTileID) {}
 
     update() {}
 

@@ -20,7 +20,7 @@ import {
  * tree 657952f4 (`shadow_tweakers.cpp refreshShadowFrustum`, `test/renderer/shadow_frustum_cache.test.cpp`).
  */
 
-const SUN = shadowSunDirection(sphericalToCartesian([1.5, 210, 45]), 'map', 0) as [number, number, number];
+const SUN = shadowSunDirection(sphericalToCartesian([1.5, 210, 45]), 'map', 0);
 
 function makeTransform(zoom: number, bearing = 0): MercatorTransform {
     const t = new MercatorTransform({minZoom: 0, maxZoom: 22, minPitch: 0, maxPitch: 70, renderWorldCopies: true});

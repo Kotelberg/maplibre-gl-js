@@ -27,8 +27,8 @@ describe('ModelManager', () => {
         // Once baked, getModel returns the valid mesh and version bumped again.
         const model = manager.getModel('house');
         expect(model).not.toBeNull();
-        expect(model!.valid).toBe(true);
-        expect(model!.parts.length).toBe(5); // native's house.glb bakes to 5 shade-bucketed parts
+        expect(model.valid).toBe(true);
+        expect(model.parts.length).toBe(5); // native's house.glb bakes to 5 shade-bucketed parts
         expect(manager.version).toBe(2);
         expect(onChange).toHaveBeenCalledTimes(2);
         expect(manager.listModels()).toEqual(['house']);

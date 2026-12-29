@@ -21,16 +21,16 @@
 //      bright basemap.
 
 import {Color} from '@maplibre/maplibre-gl-style-spec';
-import {DepthMode} from '../../gl/depth_mode';
-import {StencilMode} from '../../gl/stencil_mode';
-import {ColorMode} from '../../gl/color_mode';
-import {CullFaceMode} from '../../gl/cull_face_mode';
-import {modelBloomUniformValues} from '../program/model_bloom_program';
+import {DepthMode} from '../../webgl/depth_mode';
+import {StencilMode} from '../../webgl/stencil_mode';
+import {ColorMode} from '../../webgl/color_mode';
+import {CullFaceMode} from '../../webgl/cull_face_mode';
+import {modelBloomUniformValues} from '../../webgl/program/model_bloom_program';
 
 import type {vec4} from 'gl-matrix';
 import type {Painter} from '../painter';
-import type {Context} from '../../gl/context';
-import type {Framebuffer} from '../../gl/framebuffer';
+import type {Context} from '../../webgl/context';
+import type {Framebuffer} from '../../webgl/framebuffer';
 
 // ── Bloom tuning — verbatim from native render_model_layer.cpp @ b5a5db128be0 ──
 /** Peak halo opacity (`kBloomIntensity`). */
@@ -128,7 +128,7 @@ export class ModelBloom {
 
         this.ensureTarget(context, w, h);
 
-        context.bindFramebuffer.set(this.fbo!.framebuffer);
+        context.bindFramebuffer.set(this.fbo.framebuffer);
         context.viewport.set([0, 0, w, h]);
 
         // Defense in depth against a feedback loop: clear TEXTURE0 (the model

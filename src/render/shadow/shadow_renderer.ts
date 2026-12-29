@@ -9,13 +9,12 @@ import {ShadowMap} from './shadow_map';
 import {drawShadowCasters} from './draw_shadow_casters';
 import {drawGroundShadow} from './draw_ground_shadow';
 import {isFillExtrusionStyleLayer} from '../../style/style_layer/fill_extrusion_style_layer';
-import {isWebGL2} from '../../gl/webgl2';
+import {isWebGL2} from '../../webgl/webgl2';
 
 import type {mat4} from 'gl-matrix';
 import type {Painter} from '../painter';
-import type {Context} from '../../gl/context';
+import type {Context} from '../../webgl/context';
 import type {TileManager} from '../../tile/tile_manager';
-import type {StyleLayer} from '../../style/style_layer';
 import type {FillExtrusionStyleLayer} from '../../style/style_layer/fill_extrusion_style_layer';
 import type {FillExtrusionBucket} from '../../data/bucket/fill_extrusion_bucket';
 import type {OverscaledTileID} from '../../tile/tile_id';
@@ -121,9 +120,9 @@ export class ShadowRenderer {
      */
     beginFrame(
         painter: Painter,
-        layerIds: Array<string>,
+        layerIds: string[],
         tileManagers: {[_: string]: TileManager},
-        coords: {[_: string]: Array<OverscaledTileID>}
+        coords: {[_: string]: OverscaledTileID[]}
     ): boolean {
         this.active = false;
         this.frame = null;
@@ -134,10 +133,10 @@ export class ShadowRenderer {
         const anchor = light.properties.get('anchor');
 
         // The fill-extrusion layers in z-order that are visible and have covering tiles.
-        const feLayers: Array<{layer: FillExtrusionStyleLayer; coords: Array<OverscaledTileID>; tileManager: TileManager}> = [];
+        const feLayers: Array<{layer: FillExtrusionStyleLayer; coords: OverscaledTileID[]; tileManager: TileManager}> = [];
         if (castShadows && anchor === 'map') {
             for (const layerId of layerIds) {
-                const layer = painter.style._layers[layerId] as StyleLayer;
+                const layer = painter.style._layers[layerId];
                 if (!isFillExtrusionStyleLayer(layer)) continue;
                 if (layer.isHidden(painter.transform.zoom)) continue;
                 if (layer.paint.get('fill-extrusion-opacity') === 0) continue;
@@ -250,7 +249,7 @@ export class ShadowRenderer {
      * Draw the ground-shadow overlay once for the owning FE layer (site 3). No-op when inactive, when
      * this layer is not the owner, or when the gated intensity is zero.
      */
-    drawGround(painter: Painter, coords: Array<OverscaledTileID>): void {
+    drawGround(painter: Painter, coords: OverscaledTileID[]): void {
         if (!this.active || !this.frame || this.frame.intensity <= 0.0) return;
         drawGroundShadow(painter, coords, {
             worldToLightClip: this.frame.cascades,
@@ -276,7 +275,7 @@ export class ShadowRenderer {
      */
     private renderCasterPass(
         painter: Painter,
-        feLayers: Array<{layer: FillExtrusionStyleLayer; coords: Array<OverscaledTileID>; tileManager: TileManager}>,
+        feLayers: Array<{layer: FillExtrusionStyleLayer; coords: OverscaledTileID[]; tileManager: TileManager}>,
         cascades: mat4[]
     ): number {
         let contributingLayers = 0;
@@ -298,7 +297,7 @@ export class ShadowRenderer {
     private layerHasCaster(
         tileManager: TileManager,
         layer: FillExtrusionStyleLayer,
-        coords: Array<OverscaledTileID>
+        coords: OverscaledTileID[]
     ): boolean {
         for (const coord of coords) {
             const tile = tileManager.getTile(coord);
@@ -326,9 +325,9 @@ export class ShadowRenderer {
 
     /** A stable string signature of the covering-tile set across all casting FE layers. */
     private casterSignature(
-        feLayers: Array<{layer: FillExtrusionStyleLayer; coords: Array<OverscaledTileID>}>
+        feLayers: Array<{layer: FillExtrusionStyleLayer; coords: OverscaledTileID[]}>
     ): string {
-        const parts: Array<string> = [];
+        const parts: string[] = [];
         for (const {layer, coords} of feLayers) {
             parts.push(layer.id);
             for (const coord of coords) parts.push(coord.key);

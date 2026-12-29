@@ -1,7 +1,7 @@
 import {mat4, vec3} from 'gl-matrix';
 
 import type {quat} from 'gl-matrix';
-import type {TextureImage} from '../texture';
+import type {TextureImage} from '../../webgl/texture';
 
 /**
  * A GLB baked once into a static, map-renderable mesh: node transforms
@@ -383,7 +383,7 @@ function localMatrixForNode(node: GltfJson): mat4 {
  * scene-less/legacy document, every node that is not referenced as another node's child). */
 function computeWorldMatrices(json: GltfJson): mat4[] {
     const nodes: GltfJson[] = json.nodes || [];
-    const world: (mat4 | null)[] = nodes.map(() => null);
+    const world: Array<mat4 | null> = nodes.map(() => null);
     const visited = new Uint8Array(nodes.length);
 
     const visit = (nodeIndex: number, parentWorld: mat4) => {
@@ -403,8 +403,7 @@ function computeWorldMatrices(json: GltfJson): mat4[] {
         const sceneIndex = typeof json.scene === 'number' ? json.scene : 0;
         roots = json.scenes[sceneIndex]?.nodes || [];
     } else {
-        const childSet = new Set<number>();
-        nodes.forEach((n) => (n.children || []).forEach((c: number) => childSet.add(c)));
+        const childSet = new Set<number>(nodes.flatMap((n) => n.children || []));
         roots = nodes.map((_, i) => i).filter((i) => !childSet.has(i));
     }
 
@@ -412,8 +411,8 @@ function computeWorldMatrices(json: GltfJson): mat4[] {
     for (const root of roots) visit(root, identity);
     // Defensive: nodes unreachable from any declared root (malformed graph) fall back to identity
     // rather than being silently skipped, so their geometry still contributes to the bake.
-    nodes.forEach((_, i) => { if (!world[i]) world[i] = mat4.clone(identity); });
-    return world as mat4[];
+    for (let i = 0; i < world.length; i++) world[i] ||= mat4.clone(identity);
+    return world;
 }
 
 // ---------------------------------------------------------------------------
@@ -628,8 +627,7 @@ export async function loadGlbMesh(buffer: ArrayBuffer): Promise<BakedModel> {
         // the Task 2 report's fidelity notes).
         const materialIndices = Array.from(new Set(Array.from(groups.values(), (g) => g.materialIndex)));
         const decodedTextures = await Promise.all(materialIndices.map((mi) => decodeMaterialTexture(json, binChunk, mi)));
-        const textureByMaterial = new Map<number, TextureImage | null>();
-        materialIndices.forEach((mi, i) => textureByMaterial.set(mi, decodedTextures[i]));
+        const textureByMaterial = new Map<number, TextureImage | null>(materialIndices.map((mi, i) => [mi, decodedTextures[i]]));
 
         const parts: BakedModelPart[] = [];
         for (const group of groups.values()) {

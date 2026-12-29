@@ -5,8 +5,8 @@ import {describe, expect, test} from 'vitest';
  * math (spec §3.3.1 / §3.3.3) — the infra-correctness gate for the caster before receivers exist.
  *
  * These are JS transcriptions of the shipped GLSL: `packDepth` from
- * `shaders/shadow_depth.fragment.glsl` (the caster fragment authored in this task) and the receiver
- * unpack dot product + unwritten-texel guard from `shaders/fill_extrusion_shadow.fragment.glsl`
+ * `shaders/glsl/shadow_depth.fragment.glsl` (the caster fragment authored in this task) and the receiver
+ * unpack dot product + unwritten-texel guard from `shaders/glsl/fill_extrusion_shadow.fragment.glsl`
  * (Task 3). The end-to-end GPU readback over real tiles is exercised once the caster is wired into
  * the painter (Task 5) and lands in the Task 6 render battery; here we prove the codec is an exact
  * inverse and that the seed / unwritten sentinel behave as required, without a GPU.

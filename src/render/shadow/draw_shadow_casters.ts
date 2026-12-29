@@ -1,12 +1,12 @@
 import {mat4} from 'gl-matrix';
 import {Color} from '@maplibre/maplibre-gl-style-spec';
 
-import {DepthMode} from '../../gl/depth_mode';
-import {StencilMode} from '../../gl/stencil_mode';
-import {ColorMode} from '../../gl/color_mode';
-import {CullFaceMode} from '../../gl/cull_face_mode';
+import {DepthMode} from '../../webgl/depth_mode';
+import {StencilMode} from '../../webgl/stencil_mode';
+import {ColorMode} from '../../webgl/color_mode';
+import {CullFaceMode} from '../../webgl/cull_face_mode';
 import {lightTileWorldMatrix, shadowPixelsPerMeter} from './shadow_frustum';
-import {shadowDepthUniformValues} from '../program/shadow_depth_program';
+import {shadowDepthUniformValues} from '../../webgl/program/shadow_depth_program';
 
 import type {ShadowMap} from './shadow_map';
 import type {Painter} from '../painter';
@@ -51,7 +51,7 @@ export function drawShadowCasters(
     painter: Painter,
     tileManager: TileManager,
     layer: FillExtrusionStyleLayer,
-    coords: Array<OverscaledTileID>,
+    coords: OverscaledTileID[],
     worldToLightClip: mat4,
     shadowMap: ShadowMap,
     clearFirst: boolean = true): void {

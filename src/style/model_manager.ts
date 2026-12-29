@@ -52,7 +52,7 @@ export class ModelManager {
     /** The loaded, valid mesh for `id`, or null while loading / on failure / if unregistered. */
     getModel(id: string): BakedModel | null {
         const entry = this._models[id];
-        return entry && entry.status === 'loaded' ? entry.model : null;
+        return entry?.status === 'loaded' ? entry.model : null;
     }
 
     /**
@@ -68,7 +68,7 @@ export class ModelManager {
         return entry ? entry.status : 'missing';
     }
 
-    listModels(): Array<string> {
+    listModels(): string[] {
         return Object.keys(this._models);
     }
 
@@ -91,7 +91,8 @@ export class ModelManager {
             if (typeof urlOrData === 'string') {
                 const abortController = new AbortController();
                 entry.abortController = abortController;
-                const request = this._requestManager.transformRequest(urlOrData, ResourceType.Model);
+                const request = await this._requestManager.transformRequest(urlOrData, ResourceType.Model);
+                if (this._models[id] !== entry) return;
                 const response = await getArrayBuffer(request, abortController);
                 buffer = response.data;
             } else {

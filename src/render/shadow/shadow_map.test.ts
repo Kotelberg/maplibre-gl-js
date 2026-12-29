@@ -1,12 +1,12 @@
 import {describe, expect, test, vi} from 'vitest';
 import {Color} from '@maplibre/maplibre-gl-style-spec';
-import {Context} from '../../gl/context';
+import {Context} from '../../webgl/context';
 import {ShadowMap, SHADOW_MAP_DEFAULT_SIZE} from './shadow_map';
 
 function getContext(): Context {
     const gl = document.createElement('canvas').getContext('webgl') as WebGL2RenderingContext;
     // The framebuffer completeness check is a no-op under the webgl mock; force COMPLETE so
-    // `new Framebuffer(...)` does not throw (mirrors src/gl/render_pool.test.ts).
+    // `new Framebuffer(...)` does not throw (mirrors src/webgl/render_pool.test.ts).
     vi.spyOn(gl, 'checkFramebufferStatus').mockReturnValue(gl.FRAMEBUFFER_COMPLETE);
     return new Context(gl);
 }

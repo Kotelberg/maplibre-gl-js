@@ -123,8 +123,8 @@ describe('loadGlbMesh — house.glb fixture (native loader-test parity)', () => 
             expect(part.indexCount % 3).toBe(0);
             expect(part.vertices.length).toBe(part.vertexCount * MODEL_VERTEX_FLOATS);
 
-            for (let i = 0; i < part.indices.length; i++) {
-                expect(part.indices[i]).toBeLessThan(part.vertexCount);
+            for (const index of part.indices) {
+                expect(index).toBeLessThan(part.vertexCount);
             }
 
             totalVertices += part.vertexCount;

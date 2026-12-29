@@ -10,11 +10,11 @@ import {type VectorTileLayerLike} from '@maplibre/vt-pbf';
 import {type CanonicalTileID} from '../../tile/tile_id';
 import Point from '@mapbox/point-geometry';
 
-function ring(...coords: Array<[number, number]>): Array<Point> {
+function ring(...coords: Array<[number, number]>): Point[] {
     return coords.map(([x, y]) => new Point(x, y));
 }
 
-function toPairs(points: Array<Point>): Array<[number, number]> {
+function toPairs(points: Point[]): Array<[number, number]> {
     return points.map(p => [p.x, p.y]);
 }
 
@@ -26,7 +26,7 @@ function createFillExtrusionBucket({id, layout, paint, globalState, availableIma
         paint
     } as LayerSpecification, globalState);
     layer.recalculate({zoom: 0, zoomHistory: {} as ZoomHistory} as EvaluationParameters,
-        availableImages as Array<string>);
+        availableImages);
 
     return new FillExtrusionBucket({layers: [layer]} as BucketParameters<FillExtrusionStyleLayer>);
 }

@@ -1,12 +1,12 @@
-import {extend, pick} from '../util/util';
+import {ensureError} from '../util/util';
 
 import {ImageRequest} from '../util/image_request';
 
 import {ResourceType} from '../util/request_manager';
 import {Event, ErrorEvent, Evented} from '../util/evented';
-import {loadTileJson} from './load_tilejson';
+import {loadTileJson, type LoadTileJsonResponse} from './load_tilejson';
 import {TileBounds} from '../tile/tile_bounds';
-import {Texture} from '../render/texture';
+import {Texture} from '../webgl/texture';
 import {isAbortError} from '../util/abort_error';
 
 import type {Source} from './source';
@@ -64,7 +64,8 @@ export class RasterTileSource extends Evented implements Source {
     roundZoom: boolean;
     dispatcher: Dispatcher;
     map: Map;
-    tiles: Array<string>;
+    tiles: string[];
+    attribution?: string;
 
     _loaded: boolean;
     _options: RasterSourceSpecification | RasterDEMSourceSpecification;
@@ -84,8 +85,10 @@ export class RasterTileSource extends Evented implements Source {
         this.tileSize = 512;
         this._loaded = false;
 
-        this._options = extend({type: 'raster'}, options);
-        extend(this, pick(options, ['url', 'scheme', 'tileSize']));
+        this._options = {type: 'raster', ...options};
+        this.url = options.url;
+        if ('scheme' in options) this.scheme = options.scheme;
+        this.tileSize = options.tileSize ?? this.tileSize;
     }
 
     async load(sourceDataChanged: boolean = false) {
@@ -97,7 +100,7 @@ export class RasterTileSource extends Evented implements Source {
             this._tileJSONRequest = null;
             this._loaded = true;
             if (tileJSON) {
-                extend(this, tileJSON);
+                this._applyTileJSON(tileJSON);
                 if (tileJSON.bounds) this.tileBounds = new TileBounds(tileJSON.bounds, this.minzoom, this.maxzoom);
 
                 // `content` is included here to prevent a race condition where `Style._updateSources` is called
@@ -112,9 +115,23 @@ export class RasterTileSource extends Evented implements Source {
 
             // only fire error event if it is not due to aborting the request
             if (!isAbortError(err)) {
-                this.fire(new ErrorEvent(err));
+                this.fire(new ErrorEvent(ensureError(err)));
             }
         }
+    }
+
+    /**
+     * @internal
+     * Takes on the fields the TileJSON sets, keeping the current value of any it leaves out.
+     */
+    _applyTileJSON(tileJSON: LoadTileJsonResponse): void {
+        this.tiles = tileJSON.tiles ?? this.tiles;
+        this.minzoom = tileJSON.minzoom ?? this.minzoom;
+        this.maxzoom = tileJSON.maxzoom ?? this.maxzoom;
+        this.attribution = tileJSON.attribution ?? this.attribution;
+        this.bounds = tileJSON.bounds ?? this.bounds;
+        this.scheme = tileJSON.scheme ?? this.scheme;
+        this.tileSize = tileJSON.tileSize ?? this.tileSize;
     }
 
     loaded(): boolean {
@@ -149,7 +166,7 @@ export class RasterTileSource extends Evented implements Source {
      *
      * @param tiles - An array of one or more tile source URLs, as in the raster tiles spec (See the [Style Specification](https://maplibre.org/maplibre-style-spec/)
      */
-    setTiles(tiles: Array<string>): this {
+    setTiles(tiles: string[]): this {
         this.setSourceProperty(() => {
             this._options.tiles = tiles;
         });
@@ -172,7 +189,7 @@ export class RasterTileSource extends Evented implements Source {
     }
 
     serialize() {
-        return extend({}, this._options);
+        return {...this._options};
     }
 
     hasTile(tileID: OverscaledTileID) {
@@ -183,13 +200,13 @@ export class RasterTileSource extends Evented implements Source {
         const url = tile.tileID.canonical.url(this.tiles, this.map.getPixelRatio(), this.scheme);
         tile.abortController = new AbortController();
         try {
-            const response = await ImageRequest.getImage(this.map._requestManager.transformRequest(url, ResourceType.Tile), tile.abortController, this.map._refreshExpiredTiles);
+            const response = await ImageRequest.getImage(await this.map._requestManager.transformRequest(url, ResourceType.Tile), tile.abortController, this.map._refreshExpiredTiles);
             delete tile.abortController;
             if (tile.aborted) {
                 tile.state = 'unloaded';
                 return;
             }
-            if (response && response.data) {
+            if (response?.data) {
                 if (this.map._refreshExpiredTiles && (response.cacheControl || response.expires)) {
                     tile.setExpiryData({cacheControl: response.cacheControl, expires: response.expires});
                 }

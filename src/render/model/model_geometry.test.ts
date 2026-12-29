@@ -1,7 +1,7 @@
 import path from 'path';
 import {readFileSync} from 'fs';
 import {describe, expect, test, vi} from 'vitest';
-import {Context} from '../../gl/context';
+import {Context} from '../../webgl/context';
 import {RequestManager} from '../../util/request_manager';
 import {ModelManager} from '../../style/model_manager';
 import {buildModelGeometry} from './model_geometry';

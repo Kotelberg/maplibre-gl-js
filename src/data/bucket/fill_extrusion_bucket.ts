@@ -24,9 +24,9 @@ import type {
 } from '../bucket';
 
 import type {FillExtrusionStyleLayer} from '../../style/style_layer/fill_extrusion_style_layer';
-import type {Context} from '../../gl/context';
-import type {IndexBuffer} from '../../gl/index_buffer';
-import type {VertexBuffer} from '../../gl/vertex_buffer';
+import type {Context} from '../../webgl/context';
+import type {IndexBuffer} from '../../webgl/index_buffer';
+import type {VertexBuffer} from '../../webgl/vertex_buffer';
 import Point from '@mapbox/point-geometry';
 import type {FeatureStates} from '../../source/source_state';
 import type {ImagePosition} from '../../render/image_atlas';
@@ -61,10 +61,10 @@ export class FillExtrusionBucket implements Bucket {
     index: number;
     zoom: number;
     overscaling: number;
-    layers: Array<FillExtrusionStyleLayer>;
-    layerIds: Array<string>;
-    stateDependentLayers: Array<FillExtrusionStyleLayer>;
-    stateDependentLayerIds: Array<string>;
+    layers: FillExtrusionStyleLayer[];
+    layerIds: string[];
+    stateDependentLayers: FillExtrusionStyleLayer[];
+    stateDependentLayerIds: string[];
 
     layoutVertexArray: FillExtrusionLayoutArray;
     layoutVertexBuffer: VertexBuffer;
@@ -79,7 +79,7 @@ export class FillExtrusionBucket implements Bucket {
     programConfigurations: ProgramConfigurationSet<FillExtrusionStyleLayer>;
     segments: SegmentVector;
     uploaded: boolean;
-    features: Array<BucketFeature>;
+    features: BucketFeature[];
 
     constructor(options: BucketParameters<FillExtrusionStyleLayer>) {
         this.zoom = options.zoom;
@@ -97,7 +97,7 @@ export class FillExtrusionBucket implements Bucket {
         this.stateDependentLayerIds = this.layers.filter((l) => l.isStateDependent()).map((l) => l.id);
     }
 
-    populate(features: Array<IndexedFeature>, options: PopulateParameters, canonical: CanonicalTileID) {
+    populate(features: IndexedFeature[], options: PopulateParameters, canonical: CanonicalTileID) {
         this.features = [];
         this.hasDependencies = hasPattern('fill-extrusion', this.layers, options);
 
@@ -168,7 +168,7 @@ export class FillExtrusionBucket implements Bucket {
         this.centroidVertexBuffer.destroy();
     }
 
-    addFeature(feature: BucketFeature, geometry: Array<Array<Point>>, index: number, canonical: CanonicalTileID, imagePositions: {[_: string]: ImagePosition}, subdivisionGranularity: SubdivisionGranularitySetting) {
+    addFeature(feature: BucketFeature, geometry: Point[][], index: number, canonical: CanonicalTileID, imagePositions: {[_: string]: ImagePosition}, subdivisionGranularity: SubdivisionGranularitySetting) {
         // Edge radius (in meters) is a constant layout property read once per
         // bucket. At the default of 0 the geometry and wall normals are left
         // untouched, so the bucket output stays byte-identical to a build
@@ -206,7 +206,7 @@ export class FillExtrusionBucket implements Bucket {
         centroid: CentroidAccumulator,
         canonical: CanonicalTileID,
         feature: BucketFeature,
-        polygon: Array<Array<Point>>,
+        polygon: Point[][],
         subdivisionGranularity: SubdivisionGranularitySetting,
         smoothNormals: boolean
     ): void {
@@ -280,14 +280,14 @@ export class FillExtrusionBucket implements Bucket {
      * wall keeps the stock faceted per-edge perpendicular and the whole
      * smoothing pass is skipped, preserving byte-identical output.
      */
-    private _generateSideFaces(geometry: Array<Point>, segmentReference: {segment: Segment}, smoothNormals: boolean) {
+    private _generateSideFaces(geometry: Point[], segmentReference: {segment: Segment}, smoothNormals: boolean) {
         let edgeDistance = 0;
 
         // Precompute per-edge normals only when smoothing; at radius 0 the heap
         // allocation and normalization loop are skipped entirely and `perp` is
         // computed inline per-edge exactly as upstream does.
         const nEdges = geometry.length > 1 ? geometry.length - 1 : 0;
-        let edgeNrm: Array<Point> | null = null;
+        let edgeNrm: Point[] | null = null;
         let ringClosed = false;
         if (smoothNormals) {
             edgeNrm = new Array(nEdges);
@@ -368,7 +368,7 @@ export class FillExtrusionBucket implements Bucket {
  * Accumulates geometry to centroid. Geometry can be either a polygon ring, a line string or a closed line string.
  * In case of a polygon ring or line ring, the last vertex is ignored if it is the same as the first vertex.
  */
-function accumulatePointsToCentroid(centroid: CentroidAccumulator, geometry: Array<Point>): void {
+function accumulatePointsToCentroid(centroid: CentroidAccumulator, geometry: Point[]): void {
     for (let i = 0; i < geometry.length; i++) {
         const p = geometry[i];
 
@@ -403,7 +403,7 @@ const kEarthCircumference = 40075016.686;
  * corners, edges too short to support a cut) are left untouched so a large
  * radius degrades gracefully instead of producing broken geometry.
  */
-export function roundRingCorners(ring: Array<Point>, radiusUnits: number): Array<Point> {
+export function roundRingCorners(ring: Point[], radiusUnits: number): Point[] {
     // Rings arrive closed (first === last); operate on the open form.
     let n = ring.length;
     const closed = n >= 2 && ring[0].x === ring[n - 1].x && ring[0].y === ring[n - 1].y;
@@ -415,7 +415,7 @@ export function roundRingCorners(ring: Array<Point>, radiusUnits: number): Array
         return ring;
     }
 
-    const out: Array<Point> = [];
+    const out: Point[] = [];
     const push = (x: number, y: number) => {
         out.push(new Point(Math.round(x), Math.round(y)));
     };
@@ -487,7 +487,7 @@ export function roundRingCorners(ring: Array<Point>, radiusUnits: number): Array
  * converted to tile units at the tile's canonical zoom; below ~1.5 units the
  * arc collapses to the original corner, so the whole polygon is left sharp.
  */
-export function roundPolygonCorners(polygon: Array<Array<Point>>, canonical: CanonicalTileID, radiusM: number) {
+export function roundPolygonCorners(polygon: Point[][], canonical: CanonicalTileID, radiusM: number) {
     // Tile units per meter at this canonical zoom (equator approximation is
     // fine for a visual radius).
     const tileMeters = kEarthCircumference / Math.pow(2, canonical.z);

@@ -1,11 +1,11 @@
 import {mat4} from 'gl-matrix';
 
-import {DepthMode} from '../../gl/depth_mode';
-import {StencilMode} from '../../gl/stencil_mode';
-import {ColorMode} from '../../gl/color_mode';
-import {CullFaceMode} from '../../gl/cull_face_mode';
+import {DepthMode} from '../../webgl/depth_mode';
+import {StencilMode} from '../../webgl/stencil_mode';
+import {ColorMode} from '../../webgl/color_mode';
+import {CullFaceMode} from '../../webgl/cull_face_mode';
 import {lightTileWorldMatrix, shadowPixelsPerMeter} from './shadow_frustum';
-import {groundShadowUniformValues} from '../program/ground_shadow_program';
+import {groundShadowUniformValues} from '../../webgl/program/ground_shadow_program';
 
 import type {ShadowMap} from './shadow_map';
 import type {Painter} from '../painter';
@@ -52,7 +52,7 @@ export type GroundShadowRenderParams = {
  */
 export function drawGroundShadow(
     painter: Painter,
-    coords: Array<OverscaledTileID>,
+    coords: OverscaledTileID[],
     params: GroundShadowRenderParams): void {
 
     const cascadeCount = params.worldToLightClip.length;

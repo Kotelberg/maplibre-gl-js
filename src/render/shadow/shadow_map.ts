@@ -1,8 +1,8 @@
 import {Color} from '@maplibre/maplibre-gl-style-spec';
-import {Texture} from '../texture';
+import {Texture} from '../../webgl/texture';
 
-import type {Context} from '../../gl/context';
-import type {Framebuffer} from '../../gl/framebuffer';
+import type {Context} from '../../webgl/context';
+import type {Framebuffer} from '../../webgl/framebuffer';
 
 /**
  * Default per-cascade shadow-map size (spec §3.9, `shadow_pass.cpp:13-26`).

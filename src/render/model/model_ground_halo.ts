@@ -25,17 +25,17 @@ import {Color} from '@maplibre/maplibre-gl-style-spec';
 import {ModelLayoutArray, TriangleIndexArray} from '../../data/array_types.g';
 import {modelAttributes} from '../../data/bucket/model_attributes';
 import {SegmentVector} from '../../data/segment';
-import {Texture} from '../texture';
+import {Texture} from '../../webgl/texture';
 import {Mesh} from '../mesh';
 import {RGBAImage} from '../../util/image';
-import {DepthMode} from '../../gl/depth_mode';
-import {StencilMode} from '../../gl/stencil_mode';
-import {CullFaceMode} from '../../gl/cull_face_mode';
+import {DepthMode} from '../../webgl/depth_mode';
+import {StencilMode} from '../../webgl/stencil_mode';
+import {CullFaceMode} from '../../webgl/cull_face_mode';
 import {mercatorZfromAltitude} from '../../geo/mercator_coordinate';
-import {modelUniformValues} from '../program/model_program';
+import {modelUniformValues} from '../../webgl/program/model_program';
 
 import type {Painter} from '../painter';
-import type {Context} from '../../gl/context';
+import type {Context} from '../../webgl/context';
 import type {ModelStyleLayer} from '../../style/style_layer/model_style_layer';
 
 // ── Ground-halo tuning — the mobile app's concentric selection rings ──
@@ -65,7 +65,7 @@ export const GROUND_HALO_COLOR: [number, number, number] = [0.992, 0.725, 0.071]
  * outer→inner so over-compositing them gold-on-gold reproduces the app's stepped
  * bullseye (composite α ≈ 0.08 / 0.21 / 0.37 across the three bands).
  */
-export const GROUND_HALO_RINGS: {radius: number; opacity: number}[] = [
+export const GROUND_HALO_RINGS: Array<{radius: number; opacity: number}> = [
     {radius: 1.0, opacity: 0.08},
     {radius: 85 / 105, opacity: 0.14},
     {radius: 68 / 105, opacity: 0.20},
@@ -202,9 +202,7 @@ export class ModelGroundHalo {
         // independent of the selected model's footprint.
         const half = GROUND_HALO_OUTER_RADIUS_METERS;
 
-        if (!this.texture) {
-            this.texture = new Texture(context, getGroundHaloImage(), gl.RGBA, {premultiply: true});
-        }
+        this.texture ||= new Texture(context, getGroundHaloImage(), gl.RGBA, {premultiply: true});
         this.ensureMesh(context, half);
 
         // Anchor → world pixels; meters → pixels (x/y) at the anchor latitude; z
@@ -212,7 +210,7 @@ export class ModelGroundHalo {
         // `scale(pxPerMeter, pxPerMeter, 1.0)`, NOT the model's grow ramp).
         const pxPerMeter = mercatorZfromAltitude(1, lat0) * worldSize;
         const matrix = mat4.create();
-        mat4.translate(matrix, transform.modelViewProjectionMatrix as mat4, [anchorFx * worldSize, anchorFy * worldSize, 0]);
+        mat4.translate(matrix, transform.modelViewProjectionMatrix, [anchorFx * worldSize, anchorFy * worldSize, 0]);
         mat4.scale(matrix, matrix, [pxPerMeter, pxPerMeter, 1]);
 
         // Breathing: t0 latches on the first draw of a selection; cleared on reset().
@@ -234,7 +232,7 @@ export class ModelGroundHalo {
         painter.useProgram('model', null, true).draw(
             context, gl.TRIANGLES, depthMode, StencilMode.disabled, painter.colorModeForRenderPass(), CullFaceMode.disabled,
             modelUniformValues(matrix, color, true), null, undefined, layer.id,
-            this.mesh!.vertexBuffer, this.mesh!.indexBuffer, this.mesh!.segments,
+            this.mesh.vertexBuffer, this.mesh.indexBuffer, this.mesh.segments,
             layer.paint, transform.zoom
         );
     }

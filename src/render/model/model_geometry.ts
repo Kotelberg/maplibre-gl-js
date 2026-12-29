@@ -2,7 +2,7 @@ import {mat4, vec3} from 'gl-matrix';
 import {ModelLayoutArray, TriangleIndexArray} from '../../data/array_types.g';
 import {modelAttributes} from '../../data/bucket/model_attributes';
 import {SegmentVector} from '../../data/segment';
-import {Texture} from '../texture';
+import {Texture} from '../../webgl/texture';
 import {Mesh} from '../mesh';
 import {RGBAImage} from '../../util/image';
 import {latFromMercatorY} from '../../geo/mercator_coordinate';
@@ -10,7 +10,7 @@ import {degreesToRadians} from '../../util/util';
 import {buildPlaceholderCube, createFaceColorTexture} from './placeholder_mesh';
 import {MODEL_VERTEX_FLOATS} from './glb_loader';
 
-import type {Context} from '../../gl/context';
+import type {Context} from '../../webgl/context';
 import type {Color} from '@maplibre/maplibre-gl-style-spec';
 import type {BakedModel, BakedModelPart} from './glb_loader';
 import type {PlacedInstance} from './model_placement';
