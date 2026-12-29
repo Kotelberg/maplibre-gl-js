@@ -216,6 +216,15 @@ export class ImageSource extends Evented implements Source {
     }
 
     /**
+     * @internal
+     * Forgets the texture of a lost WebGL context and the tiles that used it. `prepare` uploads the image again.
+     */
+    releaseGpuResources() {
+        this.texture = null;
+        this.tiles = {};
+    }
+
+    /**
      * Sets the image's coordinates and re-renders the map.
      *
      * @param coordinates - Four geographical coordinates,

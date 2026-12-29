@@ -57,7 +57,8 @@ export class MercatorProjection implements Projection {
     }
 
     public destroy(): void {
-        // Do nothing.
+        this._cachedMesh?.destroy();
+        this._cachedMesh = null;
     }
 
     public updateGPUdependent(_: ProjectionGPUContext): void {

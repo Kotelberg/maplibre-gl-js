@@ -49,6 +49,8 @@ export function setModelNoDebounce(value: boolean) {
 }
 
 type ModelRenderState = {
+    /** The context that holds the resources below. They are lost with it. */
+    context: Context;
     built: BuiltModels | null;
     builtCoverSig: string | null;
     lastCoverSig: string | null;
@@ -78,10 +80,11 @@ type ModelRenderState = {
 
 const renderStates = new WeakMap<ModelStyleLayer, ModelRenderState>();
 
-function getState(layer: ModelStyleLayer): ModelRenderState {
+function getState(layer: ModelStyleLayer, context: Context): ModelRenderState {
     let state = renderStates.get(layer);
-    if (!state) {
+    if (state?.context !== context) {
         state = {
+            context,
             built: null, builtCoverSig: null, lastCoverSig: null, placementKey: null,
             featureCount: 0, registryVersion: -1, instances: [], builtEpoch: 0,
             selectionId: null, selectionEpoch: -1, selectionBuilt: null, selectionInstance: null,
@@ -100,7 +103,7 @@ export function drawModel(painter: Painter, tileManager: TileManager, layer: Mod
     if (opacity <= 0) return;
 
     const modelManager = painter.style.modelManager;
-    const state = getState(layer);
+    const state = getState(layer, painter.context);
     const registryVersion = modelManager.version;
 
     ensureGeometry(painter, tileManager, layer, coords, state, registryVersion);

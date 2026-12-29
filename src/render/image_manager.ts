@@ -349,15 +349,11 @@ export class ImageManager extends Evented {
         }
     }
 
-    cloneImages() {
-        const clonedImages: Record<string, StyleImage> = {};
-        for (const id in this.images) {
-            const image = this.images[id];
-            clonedImages[id] = {
-                ...image,
-                data: image.data ? image.data.clone() : null
-            };
-        }
-        return clonedImages;
+    /**
+     * @internal
+     * Forgets the atlas texture of a lost WebGL context. `bind` uploads the atlas again.
+     */
+    releaseGpuResources() {
+        this.atlasTexture = null;
     }
 }

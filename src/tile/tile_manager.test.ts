@@ -588,6 +588,30 @@ describe('TileManager / Source lifecycle', () => {
 
     });
 
+    test('requests a tile again that was still loading when the source changed', async () => {
+        const transform = new MercatorTransform();
+        transform.resize(511, 511);
+        transform.setZoom(0);
+
+        const requested: Tile[] = [];
+        const tileManager = createTileManager({noLoad: true});
+        tileManager._source.loadTile = (tile) => {
+            tile.state = 'loading';
+            requested.push(tile);
+            return new Promise(() => {});
+        };
+        tileManager.onAdd(undefined);
+        const source = tileManager.getSource();
+        source.fire(new Event('data', {dataType: 'source', sourceDataType: 'metadata'}));
+        tileManager.update(transform);
+        expect(requested).toHaveLength(1);
+
+        source.fire(new Event('data', {dataType: 'source', sourceDataType: 'content', sourceDataChanged: true}));
+
+        expect(requested).toHaveLength(2);
+        expect(requested[0].aborted).toBe(true);
+        expect(tileManager._inViewTiles.getAllTiles()).toEqual([requested[1]]);
+    });
 });
 
 describe('TileManager.update', () => {

@@ -88,6 +88,11 @@ export interface Source {
      */
     onRemove?(map: Map): void;
     /**
+     * @internal
+     * This method is called when the WebGL context is lost, for sources that hold GPU resources outside their tiles.
+     */
+    releaseGpuResources?(): void;
+    /**
      * This method does the heavy lifting of loading a tile.
      * In most cases it will defer the work to the relevant worker source.
      * @param tile - The tile to load

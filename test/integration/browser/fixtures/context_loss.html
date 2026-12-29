@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>MapLibre GL JS context loss harness</title>
+    <meta charset='utf-8'>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" href="data:,">
+    <link rel='stylesheet' href='../../../../dist/maplibre-gl.css' />
+    <style>
+        body { margin: 0; padding: 0; }
+        html, body, #map { height: 100%; }
+    </style>
+</head>
+
+<body>
+<div id='map'></div>
+
+<script src='../../../../dist/maplibre-gl-dev.js'></script>
+
+<script>
+// One scene that uses every kind of GPU resource a style can own, so a context loss test sees each of them come back.
+// It needs no network except the model file. `?scene=terrain` swaps in the sources and layers that need elevation, and
+// `?scene=globe` shows the same scene on a globe.
+const scene = new URLSearchParams(location.search).get('scene') || 'city';
+const CENTER = [10.0, 40.0];
+const at = (dx, dy) => [CENTER[0] + dx / 1e5, CENTER[1] + dy / 1e5];
+const box = (id, x, y, half, height) => ({
+    type: 'Feature', id, properties: {height},
+    geometry: {type: 'Polygon', coordinates: [[at(x - half, y - half), at(x + half, y - half), at(x + half, y + half), at(x - half, y + half), at(x - half, y - half)]]}
+});
+const point = (id, x, y) => ({type: 'Feature', id, properties: {}, geometry: {type: 'Point', coordinates: at(x, y)}});
+const line = (y) => ({type: 'Feature', properties: {}, geometry: {type: 'LineString', coordinates: [at(-90, y), at(90, y)]}});
+const collection = (...features) => ({type: 'geojson', data: {type: 'FeatureCollection', features}});
+
+function picture(width, height, paint) {
+    const canvas = Object.assign(document.createElement('canvas'), {width, height});
+    const context = canvas.getContext('2d');
+    paint(context);
+    return canvas;
+}
+const checker = picture(16, 16, (c) => {
+    c.fillStyle = '#c03060'; c.fillRect(0, 0, 16, 16);
+    c.fillStyle = '#20a080'; c.fillRect(0, 0, 8, 8); c.fillRect(8, 8, 8, 8);
+});
+
+// A smooth hill, encoded as terrarium elevation.
+maplibregl.addProtocol('hill', async () => {
+    const canvas = picture(256, 256, (c) => {
+        const image = c.createImageData(256, 256);
+        for (let i = 0; i < 256 * 256; i++) {
+            const height = 32768 + 60 * Math.sin((i % 256) / 256 * Math.PI) * Math.sin(Math.floor(i / 256) / 256 * Math.PI);
+            image.data.set([Math.floor(height / 256), Math.floor(height % 256), Math.floor((height % 1) * 256), 255], i * 4);
+        }
+        c.putImageData(image, 0, 0);
+    });
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve));
+    return {data: await blob.arrayBuffer()};
+});
+
+// The same picture under every address, so that a refreshed source has to look the same.
+maplibregl.addProtocol('checker', async () => ({data: await createImageBitmap(checker)}));
+
+// One colour for a whole tile. The address says which, and for how long the answer takes: `plain://red/250/{z}/{x}/{y}`.
+maplibregl.addProtocol('plain', async ({url}) => {
+    const [, , color, delay] = url.split('/');
+    await new Promise((resolve) => setTimeout(resolve, Number(delay)));
+    return {data: await createImageBitmap(picture(16, 16, (c) => { c.fillStyle = color; c.fillRect(0, 0, 16, 16); }))};
+});
+
+// A style whose answer the test holds back until it calls `releaseStyle`.
+maplibregl.addProtocol('held', () => new Promise((resolve) => {
+    window.releaseStyle = () => resolve({data: {version: 8, sources: {}, layers: [{id: 'blue', type: 'background', paint: {'background-color': '#0000ff'}}]}});
+}));
+
+const city = {
+    sources: {
+        tiles: {type: 'raster', tiles: ['checker://first/{z}/{x}/{y}'], tileSize: 256},
+        buildings: collection(box(1, -60, 40, 15, 40), box(2, 0, 60, 15, 60), box(3, 60, 40, 15, 25)),
+        models: collection(point(7, -40, -10), point(8, 40, -10)),
+        points: collection(point(1, -70, -50), point(2, 0, -50), point(3, 70, -50)),
+        lines: {...collection(line(-25)), lineMetrics: true},
+        photo: {type: 'image', url: checker.toDataURL(), coordinates: [at(-20, 30), at(20, 30), at(20, 5), at(-20, 5)]}
+    },
+    layers: [
+        {id: 'tiles', type: 'raster', source: 'tiles', paint: {'raster-opacity': 0.3, 'raster-fade-duration': 0}},
+        {id: 'pattern', type: 'fill', source: 'buildings', paint: {'fill-pattern': 'checker'}},
+        {id: 'photo', type: 'raster', source: 'photo', paint: {'raster-fade-duration': 0}},
+        {id: 'gradient', type: 'line', source: 'lines', paint: {'line-width': 8, 'line-gradient': ['interpolate', ['linear'], ['line-progress'], 0, '#0000ff', 1, '#ff0000']}},
+        {id: 'dashes', type: 'line', source: 'lines', paint: {'line-width': 4, 'line-offset': 10, 'line-color': '#222222', 'line-dasharray': [2, 2]}},
+        {id: 'heat', type: 'heatmap', source: 'points', paint: {'heatmap-radius': 40}},
+        {id: 'dots', type: 'circle', source: 'points', paint: {'circle-radius': 7, 'circle-color': ['case', ['boolean', ['feature-state', 'selected'], false], '#ff00ff', '#404040']}},
+        {id: 'icons', type: 'symbol', source: 'points', layout: {'icon-image': 'checker', 'icon-offset': [0, -30], 'icon-allow-overlap': true}},
+        {id: 'buildings', type: 'fill-extrusion', source: 'buildings', paint: {'fill-extrusion-color': '#c8b89a', 'fill-extrusion-height': ['get', 'height']}},
+        {id: 'models', type: 'model', source: 'models', layout: {'model-id': 'house'}, paint: {'model-scale': 14}}
+    ]
+};
+const dem = {type: 'raster-dem', tiles: ['hill://{z}/{x}/{y}'], encoding: 'terrarium', tileSize: 256, maxzoom: 14};
+const terrain = {
+    terrain: {source: 'dem', exaggeration: 1},
+    sources: {dem, relief: {...dem}, lines: collection(line(-25), line(25))},
+    layers: [
+        {id: 'relief', type: 'color-relief', source: 'relief', paint: {'color-relief-color': ['interpolate', ['linear'], ['elevation'], 0, '#204080', 60, '#f0d060']}},
+        {id: 'shade', type: 'hillshade', source: 'relief'},
+        {id: 'lines', type: 'line', source: 'lines', paint: {'line-width': 6, 'line-color': '#aa0000'}}
+    ]
+};
+const content = scene === 'terrain' ? terrain : city;
+
+// the following variable is important for the browser test to run properly
+const map = window.map = new maplibregl.Map({
+    container: 'map',
+    canvasContextAttributes: {preserveDrawingBuffer: true},
+    fadeDuration: 0,
+    center: CENTER,
+    zoom: scene === 'terrain' ? 14.5 : 17,
+    pitch: scene === 'globe' ? 0 : 60,
+    maxPitch: 85,
+    style: {
+        version: 8,
+        projection: {type: scene === 'globe' ? 'globe' : 'mercator'},
+        sky: {'sky-color': '#80b0ff', 'horizon-color': '#ffffff', 'fog-color': '#e0e0e0'},
+        light: {anchor: 'map', position: [1.5, 210, 45], intensity: 0.5, 'cast-shadows': true, 'shadow-intensity': 0.6},
+        ...content,
+        layers: [{id: 'bg', type: 'background', paint: {'background-color': '#d7d2c8'}}, ...content.layers]
+    }
+});
+
+// `?lose=early` takes the context away before the first frame. The pointer can move before the browser announces it.
+if (new URLSearchParams(location.search).has('lose')) {
+    window.lost = map.once('webglcontextlost');
+    map.once('style.load', () => {
+        window.marker = new maplibregl.Marker().setLngLat(map.getCenter()).addTo(map);
+        window.loseContext = map.painter.context.gl.getExtension('WEBGL_lose_context');
+        window.loseContext.loseContext();
+        map.unproject([200, 400]);
+    });
+}
+
+// A layer of our own that owns a GL program, added the way an app adds one.
+window.stripe = {
+    id: 'stripe', type: 'custom', added: 0, removed: 0,
+    onAdd(_map, gl) {
+        this.added++;
+        const shader = (type, source) => {
+            const result = gl.createShader(type);
+            gl.shaderSource(result, source);
+            gl.compileShader(result);
+            return result;
+        };
+        this.program = gl.createProgram();
+        gl.attachShader(this.program, shader(gl.VERTEX_SHADER, 'attribute vec2 a_pos; void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }'));
+        gl.attachShader(this.program, shader(gl.FRAGMENT_SHADER, 'void main() { gl_FragColor = vec4(0.0, 0.8, 0.0, 1.0); }'));
+        gl.linkProgram(this.program);
+        this.buffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, -0.95, 1, -0.95]), gl.STATIC_DRAW);
+    },
+    onRemove() { this.removed++; },
+    render(gl) {
+        gl.useProgram(this.program);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
+        const position = gl.getAttribLocation(this.program, 'a_pos');
+        gl.enableVertexAttribArray(position);
+        gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+};
+window.ready = map.once('style.load').then(async () => {
+    map.addImage('checker', checker.getContext('2d').getImageData(0, 0, 16, 16));
+    if (scene === 'terrain') return;
+    map.addLayer(window.stripe, 'icons');
+    map.setFeatureState({source: 'points', id: 2}, {selected: true});
+    if (scene !== 'globe') await map.addModel('house', '../../assets/models/house.glb');
+});
+</script>
+
+</body>
+</html>

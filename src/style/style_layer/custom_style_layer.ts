@@ -123,7 +123,7 @@ export type CustomRenderMethod = (gl: WebGLRenderingContext|WebGL2RenderingConte
  * Custom layers must have a unique `id` and must have the `type` of `"custom"`.
  * They must implement `render` and may implement `prerender`, `onAdd` and `onRemove`.
  * They can trigger rendering using {@link Map.triggerRepaint}
- * and they should appropriately handle {@link MapContextEvent} with `webglcontextlost` and `webglcontextrestored`.
+ * When the WebGL context is lost the map calls `onRemove`, and when it is restored it calls `onAdd` again with the new context.
  *
  * The `renderingMode` property controls whether the layer is treated as a `"2d"` or `"3d"` map layer. Use:
  *

@@ -65,6 +65,11 @@ export class HeatmapStyleLayer extends StyleLayer {
         }
     }
 
+    releaseGpuResources() {
+        this.heatmapFbos.clear();
+        this.colorRampTexture = null;
+    }
+
     queryRadius(bucket: Bucket): number {
         return getMaximumPaintValue('heatmap-radius', this, bucket as HeatmapBucket);
     }

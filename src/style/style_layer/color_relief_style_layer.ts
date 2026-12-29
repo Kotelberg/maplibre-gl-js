@@ -97,6 +97,10 @@ export class ColorReliefStyleLayer extends StyleLayer {
         return this.colorRampTextures;
     }
 
+    releaseGpuResources() {
+        this.colorRampTextures = null;
+    }
+
     hasOffscreenPass() {
         return !this.isHidden() && !!this.colorRampTextures;
     }

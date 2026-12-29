@@ -1218,7 +1218,8 @@ export class Style extends Evented {
         }
         this._updateLayer(layer);
 
-        if (layer.onAdd) {
+        // Without a context, `restoreGpuResources` does this once there is one again.
+        if (layer.onAdd && !this.map._contextIsLost) {
             layer.onAdd(this.map);
         }
     }
@@ -1287,7 +1288,7 @@ export class Style extends Evented {
         delete this._updatedLayers[id];
         delete this._updatedPaintProps[id];
 
-        if (layer.onRemove) {
+        if (layer.onRemove && !this.map._contextIsLost) {
             layer.onRemove(this.map);
         }
     }
@@ -1825,6 +1826,37 @@ export class Style extends Evented {
             value,
             styleSpec
         }, props)));
+    }
+
+    /**
+     * @internal
+     * Lets go of everything that lived in the lost WebGL context and keeps the rest of the style. Layers, atlases and
+     * meshes are uploaded again when they are next drawn, and tiles are requested again on the next frame.
+     */
+    releaseGpuResources() {
+        for (const id in this.tileManagers) {
+            this.tileManagers[id].releaseGpuResources();
+        }
+        for (const id in this._layers) {
+            const layer = this._layers[id];
+            layer.releaseGpuResources();
+            if (layer.onRemove) layer.onRemove(this.map);
+        }
+        this.imageManager.releaseGpuResources();
+        this.lineAtlas.texture = null;
+        this.projection?.destroy();
+        if (this.sky) this.sky.mesh = null;
+    }
+
+    /**
+     * @internal
+     * Hands custom layers the restored context, so that they can create their resources again.
+     */
+    restoreGpuResources() {
+        for (const id of this._order) {
+            const layer = this._layers[id];
+            if (layer.onAdd) layer.onAdd(this.map);
+        }
     }
 
     _remove(mapRemoved: boolean = true) {

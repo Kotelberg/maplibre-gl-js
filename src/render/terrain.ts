@@ -378,6 +378,9 @@ export class Terrain {
      * @returns Mercator coordinate for a screen pixel, or null, if the pixel is not covered by terrain (is in the sky).
      */
     pointCoordinate(p: Point): MercatorCoordinate {
+        // Without a context there is nothing to read from, so callers fall back to the flat map.
+        if (this.painter.context.gl.isContextLost()) return null;
+
         // First, ensure the coords framebuffer is up to date.
         this.painter.maybeDrawDepth(true);
         this.painter.maybeDrawCoords();
@@ -417,6 +420,9 @@ export class Terrain {
      */
 
     depthAtPoint(p: Point): number {
+        // Without a context nothing is drawn that could cover the point.
+        if (this.painter.context.gl.isContextLost()) return 1;
+
         const rgba = new Uint8Array(4);
         const context = this.painter.context, gl = context.gl;
         context.bindFramebuffer.set(this.getFramebuffer('depth').framebuffer);

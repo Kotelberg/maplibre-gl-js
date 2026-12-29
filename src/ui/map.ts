@@ -428,11 +428,6 @@ type DelegatedListener = {
 
 type Delegate<E extends Event = Event> = (e: E) => void;
 
-type LostContextStyle = {
-    style: StyleSpecification | string | null;
-    images: {[_: string]: StyleImage} | null;
-};
-
 const defaultMinZoom = -2;
 const defaultMaxZoom = 22;
 
@@ -611,18 +606,10 @@ export class Map extends Camera {
 
     /**
      * @internal
-     * Used to store the previous style and images when a context loss occurs, so they can be restored.
+     * True between the loss of the WebGL context and its restoration. The map draws nothing in that time, but its style
+     * stays in place and can be read and changed.
      */
-    _lostContextStyle: LostContextStyle = {
-        style: null,
-        images: null
-    };
-
-    /**
-     * @internal
-     * The style last passed to `_updateStyle`, so a context lost before that style finished loading can still restore it.
-     */
-    _requestedStyle: StyleSpecification | string | null = null;
+    _contextIsLost: boolean = false;
 
     /**
      * The map's {@link ScrollZoomHandler}, which implements zooming in and out with a scroll wheel or trackpad.
@@ -1017,8 +1004,7 @@ export class Map extends Camera {
     resize(eventData?: any, constrainTransform = true): this {
         // Early out if the context is lost
         // causes a blank map otherwise
-        const isContextLost = this._lostContextStyle.style !== null;
-        if (isContextLost) return this;
+        if (this._contextIsLost) return this;
         this._resizeInternal(constrainTransform);
 
         const fireMoving = !this._moving;
@@ -2123,7 +2109,6 @@ export class Map extends Camera {
             return;
         }
 
-        this._requestedStyle = style;
         const previousStyle = this.style && options.transformStyle ? this.style.serialize() : undefined;
         if (this.style) {
             this.style.setEventedParent(null);
@@ -2222,22 +2207,6 @@ export class Map extends Camera {
     }
 
     /**
-     * @internal
-     * Returns the map's style and cloned images to restore context.
-     * @returns An object containing the style and images.
-     */
-    _getStyleAndImages(): LostContextStyle {
-        if (this.style) {
-            return {
-                // A style that has not finished loading serializes to nothing, so restore what it was loading.
-                style: this.style.serialize() ?? this._requestedStyle ?? null,
-                images: this.style.imageManager.cloneImages()
-            };
-        }
-        return {style: null, images: {}};
-    }
-
-    /**
      * Returns a Boolean indicating whether the map's style is fully loaded.
      *
      * @returns A Boolean indicating whether the style is fully loaded.
@@ -2320,6 +2289,19 @@ export class Map extends Camera {
         return tileManager.loaded();
     }
 
+    _removeTerrain() {
+        if (this.terrain) {
+            this.terrain.destroy();
+        }
+        this.terrain = null;
+        if (this.painter.renderToTexture) this.painter.renderToTexture.destruct();
+        this.painter.renderToTexture = null;
+        this.transform.setMinElevationForCurrentTile(0);
+        if (this._centerClampedToGround) {
+            this.transform.setElevation(0);
+        }
+    }
+
     /**
      * Loads a 3D terrain mesh, based on a "raster-dem" source.
      *
@@ -2338,17 +2320,7 @@ export class Map extends Camera {
         if (this._terrainDataCallback) this.style.off('data', this._terrainDataCallback);
 
         if (!options) {
-            // remove terrain
-            if (this.terrain) {
-                this.terrain.destroy();
-            }
-            this.terrain = null;
-            if (this.painter.renderToTexture) this.painter.renderToTexture.destruct();
-            this.painter.renderToTexture = null;
-            this.transform.setMinElevationForCurrentTile(0);
-            if (this._centerClampedToGround) {
-                this.transform.setElevation(0);
-            }
+            this._removeTerrain();
         } else {
             // add terrain
             const tileManager = this.style.tileManagers[options.source];
@@ -3551,13 +3523,14 @@ export class Map extends Camera {
         };
 
         let webglcontextcreationerrorDetailObject: any = null;
-        this._canvas.addEventListener('webglcontextcreationerror', (args: WebGLContextEvent) => {
+        const onCreationError = (args: WebGLContextEvent) => {
             webglcontextcreationerrorDetailObject = {requestedAttributes: attributes};
             if (args) {
                 webglcontextcreationerrorDetailObject.statusMessage = args.statusMessage;
                 webglcontextcreationerrorDetailObject.type = args.type;
             }
-        }, {once: true});
+        };
+        this._canvas.addEventListener('webglcontextcreationerror', onCreationError);
 
         let gl: WebGL2RenderingContext | WebGLRenderingContext | null = null;
         if (this._canvasContextAttributes.contextType) {
@@ -3565,6 +3538,7 @@ export class Map extends Camera {
         } else {
             gl = this._canvas.getContext('webgl2', attributes) || this._canvas.getContext('webgl', attributes);
         }
+        this._canvas.removeEventListener('webglcontextcreationerror', onCreationError);
 
         if (!gl) {
             const msg = 'Failed to initialize WebGL';
@@ -3593,51 +3567,41 @@ export class Map extends Camera {
             this._frameRequest.abort();
             this._frameRequest = null;
         }
+        // Only the GPU resources are gone. Everything the application put into the style, such as models, images,
+        // feature state and custom layers, stays, and can change until the context is back. No tiles load until then.
+        this._contextIsLost = true;
+        this.style?.releaseGpuResources();
+        this.terrain?.destroy();
         this.painter.destroy();
-
-        this._lostContextStyle = this._getStyleAndImages();
-
-        if (!this.style) {
-            this.fire(new Event('webglcontextlost', {originalEvent: event}));
-            return;
-        }
-
-        // check if style contains custom layers to warn user that they can't be restored automatically
-        for (const layer of Object.values(this.style._layers)) {
-            if (layer.type === 'custom') {
-                console.warn(`Custom layer with id '${layer.id}' cannot be restored after WebGL context loss. You will need to re-add it manually after context restoration.`);
-            }
-
-            if (layer._listeners) {
-                for (const [event] of Object.entries(layer._listeners)) {
-                    console.warn(`Custom layer with id '${layer.id}' had event listeners for event '${event}' which cannot be restored after WebGL context loss. You will need to re-add them manually after context restoration.`);
-                }
-            }
-        }
-
-        this.style.destroy();
-        this.style = null;
 
         this.fire(new Event('webglcontextlost', {originalEvent: event}));
     };
 
     _contextRestored = (event: any) => {
-        if (this._lostContextStyle.style) {
-            this.setStyle(this._lostContextStyle.style, {diff: false});
-        }
-
-        if (this._lostContextStyle.images && this.style) {
-            this.style.imageManager.images = this._lostContextStyle.images;
-        }
-
-        this._lostContextStyle = {style: null, images: null};
-
+        this._contextIsLost = false;
         this._setupPainter();
+        // Tiles can arrive before the first frame, and they look up their layers through the painter.
+        this.painter.style = this.style;
+        this.style?.restoreGpuResources();
+        if (this.terrain) this._restoreTerrain(this.terrain);
         this.resize();
-        this._update();
+        this._update(true);
         this._resizeInternal();
         this.fire(new Event('webglcontextrestored', {originalEvent: event}));
     };
+
+    _restoreTerrain(terrain: Terrain) {
+        const {options, tileManager} = terrain;
+        if (this.style?.tileManagers[options.source] !== tileManager.tileManager) {
+            // The style that brought this terrain was replaced or removed while the context was gone.
+            this._removeTerrain();
+            return;
+        }
+        // `setTerrain` resets the elevation of the center. Keep one that the application has set.
+        const elevation = this.transform.elevation;
+        this.setTerrain(options);
+        this.transform.setElevation(elevation);
+    }
 
     _onMapScroll = (event: any) => {
         if (event.target !== this._container) return;
@@ -3831,7 +3795,7 @@ export class Map extends Camera {
      * ```
      */
     redraw(): this {
-        if (this.style) {
+        if (this.style && !this._contextIsLost) {
             // cancel the scheduled update
             if (this._frameRequest) {
                 this._frameRequest.abort();
@@ -3899,7 +3863,7 @@ export class Map extends Camera {
      * @see [Add an animated icon to the map](https://maplibre.org/maplibre-gl-js/docs/examples/add-an-animated-icon-to-the-map/)
      */
     triggerRepaint() {
-        if (this.style && !this._frameRequest) {
+        if (this.style && !this._contextIsLost && !this._frameRequest) {
             this._frameRequest = new AbortController();
             browser.frame(
                 this._frameRequest,

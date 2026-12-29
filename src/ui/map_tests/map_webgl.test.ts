@@ -73,6 +73,28 @@ test('does not fire "webglcontextrestored" after remove has been called', async 
     expect(spy).not.toHaveBeenCalled();
 });
 
+test('leaves no listener on the canvas when the context is restored', async () => {
+    const counts: Record<string, number> = {};
+    const add = vi.spyOn(HTMLCanvasElement.prototype, 'addEventListener').mockImplementation(function (this: HTMLCanvasElement, type: string, ...rest: any[]) {
+        counts[type] = (counts[type] ?? 0) + 1;
+        return EventTarget.prototype.addEventListener.call(this, type, ...rest as [any]);
+    });
+    const remove = vi.spyOn(HTMLCanvasElement.prototype, 'removeEventListener').mockImplementation(function (this: HTMLCanvasElement, type: string, ...rest: any[]) {
+        counts[type]--;
+        return EventTarget.prototype.removeEventListener.call(this, type, ...rest as [any]);
+    });
+    const map = createMap();
+    const before = {...counts};
+    for (let i = 0; i < 3; i++) {
+        map._contextLost(new window.Event('webglcontextlost'));
+        map._contextRestored(new window.Event('webglcontextrestored'));
+    }
+    expect(counts).toEqual(before);
+    add.mockRestore();
+    remove.mockRestore();
+    map.remove();
+});
+
 test('WebGL error while creating map', () => {
     HTMLCanvasElement.prototype.getContext = function (type: string) {
         if (type === 'webgl2' || type === 'webgl') {

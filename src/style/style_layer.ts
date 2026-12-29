@@ -407,6 +407,14 @@ export abstract class StyleLayer extends Evented {
         // noop
     }
 
+    /**
+     * @internal
+     * Forgets the GPU resources of a lost WebGL context, so that the next draw creates them again.
+     */
+    releaseGpuResources() {
+        // noop
+    }
+
     isStateDependent() {
         for (const property in (this as any).paint._values) {
             const value = (this as any).paint.get(property);

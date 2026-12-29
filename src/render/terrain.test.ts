@@ -20,6 +20,7 @@ describe('Terrain', () => {
 
     beforeEach(() => {
         gl = document.createElement('canvas').getContext('webgl');
+        vi.spyOn(gl, 'isContextLost').mockReturnValue(false);
         vi.spyOn(gl, 'checkFramebufferStatus').mockReturnValue(gl.FRAMEBUFFER_COMPLETE);
         vi.spyOn(gl, 'readPixels').mockImplementation((_1, _2, _3, _4, _5, _6, rgba) => {
             rgba[0] = 0;

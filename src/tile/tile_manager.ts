@@ -491,7 +491,8 @@ export class TileManager extends Evented {
      * are inside the viewport.
      */
     update(transform: ITransform, terrain?: Terrain) {
-        if (!this._sourceLoaded || this._paused) {
+        // A source can change while the WebGL context is lost, but its tiles have to wait for the next one.
+        if (!this._sourceLoaded || this._paused || this.map?._contextIsLost) {
             return;
         }
         this.transform = transform;
@@ -809,6 +810,13 @@ export class TileManager extends Evented {
             return;
         }
 
+        if (e.sourceDataChanged) {
+            // A tile that is still loading shows nothing yet and was requested from the previous address. Drop it, so
+            // that its late answer cannot replace the new data. `update` requests it again.
+            for (const id of this._inViewTiles.getAllIds()) {
+                if (this._inViewTiles.getTileById(id).state === 'loading') this._removeTile(id);
+            }
+        }
         this.reload(e.sourceDataChanged, e.shouldReloadTileOptions);
         if (this.transform) {
             this.update(this.transform, this.terrain);
@@ -828,6 +836,16 @@ export class TileManager extends Evented {
         }
 
         this._outOfViewCache.reset();
+    }
+
+    /**
+     * @internal
+     * Drops the tiles of a lost WebGL context. Feature state stays, and applies to the tiles that `update` loads again
+     * once there is a context to upload them to.
+     */
+    releaseGpuResources() {
+        this.clearTiles();
+        this._source.releaseGpuResources?.();
     }
 
     /**

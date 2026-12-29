@@ -92,7 +92,12 @@ export class VerticalPerspectiveProjection implements Projection {
     public destroy() {
         if (this._errorMeasurement) {
             this._errorMeasurement.destroy();
+            this._errorMeasurement = null;
         }
+        for (const key in this._tileMeshCache) {
+            this._tileMeshCache[key].destroy();
+        }
+        this._tileMeshCache = {};
     }
 
     public updateGPUdependent(renderContext: ProjectionGPUContext): void {
