@@ -2702,6 +2702,53 @@ describe('transformCameraUpdate', () => {
     });
 });
 
+describe('resizing during an animation', () => {
+    const target = new LngLat(30.52, 50.44);
+
+    /** Turns a phone on its side half way through the animation and returns where the target ends up on screen. */
+    function turnDuring(camera: ReturnType<typeof createCamera>, animate: () => void, point = target) {
+        const stub = vi.spyOn(timeControl, 'now');
+        stub.mockImplementation(() => 0);
+        camera.transform.resize(390, 664, true);
+        animate();
+        for (const time of [300, 500, 800, 1000]) {
+            if (time === 500) camera.transform.resize(850, 290, true);
+            stub.mockImplementation(() => time);
+            camera.simulateFrame();
+        }
+        expect(camera.isEasing()).toBe(false);
+        const {x, y} = camera.transform.locationToScreenPoint(point).sub(camera.transform.centerPoint);
+        return [x, y];
+    }
+
+    const start = {center: [30.5, 50.4] as LngLatLike, zoom: 13, pitch: 45, bearing: 20};
+
+    for (const [projection, create] of [['mercator', createCamera], ['globe', createCameraGlobe]] as const) {
+        for (const method of ['easeTo', 'flyTo'] as const) {
+            // With an offset the globe aims at a center it works out at the start, and a new map height shifts the view a little.
+            for (const offset of (projection === 'globe' ? [[0, 0]] : [[0, 0], [40, -60]]) as Array<[number, number]>) {
+                test(`${projection} ${method} with offset ${offset} ends at its target`, () => {
+                    const camera = create({...start});
+                    const [x, y] = turnDuring(camera, () => { camera[method]({center: target, zoom: 15, offset, duration: 1000}); });
+                    expect(x).toBeCloseTo(offset[0], 3);
+                    expect(y).toBeCloseTo(offset[1], 3);
+                });
+            }
+        }
+    }
+
+    // The globe has no easing around a point: its helper warns and lets the point drift with or without a resize.
+    test('mercator easeTo keeps the point it zooms around where the resize left it', () => {
+        const camera = createCamera({...start, pitch: 0});
+        const around = camera.transform.screenPointToLocation(new Point(356, 156));
+        camera.transform.resize(390, 664, true);
+        const before = camera.transform.locationToScreenPoint(around).sub(camera.transform.centerPoint);
+        const [x, y] = turnDuring(camera, () => { camera.easeTo({around, zoom: 15, duration: 1000}); }, around);
+        expect(x).toBeCloseTo(before.x, 3);
+        expect(y).toBeCloseTo(before.y, 3);
+    });
+});
+
 test('createCameraGlobe returns a globe camera', () => {
     const camera = createCameraGlobe();
     expect(camera.cameraHelper.useGlobeControls).toBeTruthy();

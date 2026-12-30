@@ -15,7 +15,7 @@ import type {LngLatBoundsLike} from '../geo/lng_lat_bounds';
 import type {TaskID} from '../util/task_queue';
 import type {PaddingOptions} from '../geo/edge_insets';
 import type {HandlerManager} from './handler_manager';
-import type {ICameraHelper} from '../geo/projection/camera_helper';
+import type {EaseToHandlerOptions, ICameraHelper} from '../geo/projection/camera_helper';
 
 /**
  * A [Point](https://github.com/mapbox/point-geometry) or an array of two numbers representing `x` and `y` screen coordinates in pixels.
@@ -1157,7 +1157,7 @@ export abstract class Camera extends Evented {
             rolling: this._rolling
         };
 
-        const easeHandler = this.cameraHelper.handleEaseTo(tr, {
+        const handlerOptions: EaseToHandlerOptions = {
             bearing,
             pitch,
             roll,
@@ -1168,7 +1168,9 @@ export abstract class Camera extends Evented {
             offset: options.offset,
             zoom: options.zoom,
             center: options.center,
-        });
+        };
+        const easeHandler = this.cameraHelper.handleEaseTo(tr, handlerOptions);
+        let {width, height} = tr;
 
         this._rotating ||= (startBearing !== bearing);
         this._pitching ||= (pitch !== startPitch);
@@ -1183,6 +1185,11 @@ export abstract class Camera extends Evented {
         }
 
         this._ease((k) => {
+            if (around && (tr.width !== width || tr.height !== height)) {
+                // A resize keeps the center of the map and moves everything else on screen.
+                ({width, height} = tr);
+                handlerOptions.aroundPoint = tr.locationToScreenPoint(around);
+            }
             easeHandler.easeFunc(k);
 
             if (this.terrain && !options.freezeElevation) this._updateElevation(k);
@@ -1458,8 +1465,7 @@ export abstract class Camera extends Evented {
         const padding = ('padding' in options ? options.padding : tr.padding) as PaddingOptions;
 
         const offsetAsPoint = Point.convert(options.offset);
-        let pointAtOffset = tr.centerPoint.add(offsetAsPoint);
-        const locationAtOffset = tr.screenPointToLocation(pointAtOffset);
+        const locationAtOffset = tr.screenPointToLocation(tr.centerPoint.add(offsetAsPoint));
 
         const flyToHandler = this.cameraHelper.handleFlyTo(tr, {
             bearing,
@@ -1573,12 +1579,10 @@ export abstract class Camera extends Evented {
             }
             if (this._padding) {
                 tr.interpolatePadding(startPadding, padding, k);
-                // When padding is being applied, Transform.centerPoint is changing continuously,
-                // thus we need to recalculate offsetPoint every frame
-                pointAtOffset = tr.centerPoint.add(offsetAsPoint);
             }
 
-            flyToHandler.easeFunc(k, scale, centerFactor, pointAtOffset);
+            // Transform.centerPoint moves with the padding and with the size of the map.
+            flyToHandler.easeFunc(k, scale, centerFactor, tr.centerPoint.add(offsetAsPoint));
 
             if (this.terrain && !options.freezeElevation) this._updateElevation(k);
             this._applyUpdatedTransform(tr);

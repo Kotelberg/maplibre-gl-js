@@ -85,8 +85,7 @@ export class MercatorCameraHelper implements ICameraHelper {
 
         const zoom = optionsZoom ? +options.zoom : tr.zoom;
 
-        let pointAtOffset = tr.centerPoint.add(options.offsetAsPoint);
-        const locationAtOffset = tr.screenPointToLocation(pointAtOffset);
+        const locationAtOffset = tr.screenPointToLocation(tr.centerPoint.add(options.offsetAsPoint));
         const {center, zoom: endZoom} = tr.applyConstrain(
             LngLat.convert(options.center || locationAtOffset),
             zoom ?? startZoom
@@ -113,9 +112,6 @@ export class MercatorCameraHelper implements ICameraHelper {
             }
             if (doPadding) {
                 tr.interpolatePadding(startPadding, options.padding, k);
-                // When padding is being applied, Transform.centerPoint is changing continuously,
-                // thus we need to recalculate offsetPoint every frame
-                pointAtOffset = tr.centerPoint.add(options.offsetAsPoint);
             }
 
             if (options.around) {
@@ -127,6 +123,7 @@ export class MercatorCameraHelper implements ICameraHelper {
                     Math.max(0.5, finalScale);
                 const speedup = Math.pow(base, 1 - k);
                 const newCenter = unprojectFromWorldCoordinates(tr.worldSize, from.add(delta.mult(k * speedup)).mult(scale));
+                const pointAtOffset = tr.centerPoint.add(options.offsetAsPoint);
                 tr.setLocationAtPoint(tr.renderWorldCopies ? newCenter.wrap() : newCenter, pointAtOffset);
             }
         };
